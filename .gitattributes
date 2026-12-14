@@ -1,0 +1,10 @@
+# Fins de ligne normalisees (LF dans le depot, natives a l'extraction)
+* text=auto
+
+# Fichiers binaires
+*.docx binary
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.bin  binary
+*.zip  binary

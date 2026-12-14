@@ -1,0 +1,112 @@
+# TWIST-Keyer
+
+**A minimal, low-power OOK beacon keyer for CW, OPERA and TWIST.**
+
+TWIST-Keyer turns a switched output into a beacon keyer: it sends scripted
+sequences in CW, OPERA and [TWIST](https://github.com/f6fbb/TWIST) by keying a
+transmitter on and off. It is configured from a web browser (phone or computer)
+through its own WiFi access point, and needs no time source: OPERA and TWIST
+frames can start at any second.
+
+It is a very simplified version of FbBalise, for beacons that only need on/off
+keying.
+
+![TWIST-Keyer ESP32-C3 board](doc/c3_pcb_annot.png)
+
+## Features
+
+- Modes: CW (1 to 200 wpm), OPERA (OPERA05 to OPERA2H), TWIST short and long frames
+- Small script language (LOOP, IF/ELSE, variables such as `$_CALL`, `$_LOC`,
+  `$_SPEED`, `$_VOLTAGE`), stored in flash, up to 4096 characters
+- Outputs, keyed in parallel:
+  - open-drain MOSFET (2N7002) for a "key to ground" input, or PTT
+  - positive voltage (5 to 16 V), to key the supply or the bias of a stage
+- Optional audio tone (800 Hz by default) to modulate an FM transmitter
+- Web interface with captive portal; the access point stops after a delay
+  to save power, and the BOOT button restarts it
+- Light sleep during pauses, RGB status LED, supply voltage measurement
+- Firmware update from the web page; first programming from Chrome or Edge,
+  with no tool to install
+
+## Hardware
+
+| Board | Notes |
+|---|---|
+| **TWIST-Keyer C3** (recommended) | ESP32-C3-MINI-1, 5 to 18 V input, USB-C, RGB LED, both outputs, extension connector (GPS with 1PPS, etc.) |
+| Waveshare ESP32-C3-Zero | Same firmware and pinout, for testing |
+| ESP-01 / ESP-01S | First version (ESP8266), 3 cm × 3 cm board, open-drain output only |
+
+Schematics and board files are in [`hardware/`](hardware/).
+
+## Getting started
+
+1. **Program the board**
+   - ESP32-C3: open the web flash page <https://f6fbb.org/twist-keyer/> in
+     Chrome or Edge, plug the board into USB and follow the page.
+   - Or build and upload with [PlatformIO](https://platformio.org/):
+     `pio run -e esp32c3 -t upload` (ESP-01: environment `esp01`).
+2. **Connect** to the WiFi network `TWIST-Keyer-XXXX` and open any web page:
+   the configuration page opens (address 192.168.4.1).
+3. **Set** your callsign and locator, then write or adapt the script.
+
+Example script:
+
+```
+MODE CW 15
+LOOP
+  SEND "$_CALL $_LOC  "
+  TWIST L
+  DELAY 30000
+ENDLOOP
+```
+
+## Documentation
+
+The full user manual (in French) is published as a PDF with each
+[release](https://github.com/f6fbb/TWIST-Keyer/releases); its Word source is in
+[`doc/`](doc/).
+
+## Building
+
+```
+pio run -e esp32c3        # ESP32-C3 (MINI-1 or C3-Zero)
+pio run -e esp01          # ESP-01 / ESP-01S
+```
+
+The `esp32c3` build also copies the binaries and a `manifest.json` into
+`webflash/firmware/` (see `tools/webflash.py`) for the web flash page.
+Debug traces: add `-D KEYER_DEBUG` to `build_flags`.
+
+## Repository layout
+
+```
+src/, include/      firmware (Arduino, PlatformIO)
+tools/              PlatformIO build script for the web flash page
+webflash/           web flash page (esptool-js)
+hardware/           schematics, Eagle files, BOM and placement for JLCPCB
+doc/                user manual (Word source) and pictures
+```
+
+## License
+
+GNU General Public License v3.0, see [LICENSE](LICENSE).
+The TWIST encoder comes from the [TWIST](https://github.com/f6fbb/TWIST)
+project. The web flash page uses esptool-js (Apache 2.0, see
+`webflash/lib/esptool-js-LICENSE.txt`).
+
+Questions and bug reports: please open an
+[issue](https://github.com/f6fbb/TWIST-Keyer/issues).
+
+73 de F6FBB
+
+---
+
+## En bref (français)
+
+TWIST-Keyer est un manipulateur de balise OOK minimal et économe : il émet en
+CW, OPERA et TWIST des séquences programmées par script, en commutant une
+sortie qui manipule l'émetteur. Il se configure depuis un navigateur via son
+propre point d'accès WiFi (`TWIST-Keyer-XXXX`). La carte recommandée est la
+carte ESP32-C3 (alimentation 5 à 18 V, sortie drain ouvert et sortie par
+tension positive 5 à 16 V). La documentation complète, en français, est
+fournie en PDF avec chaque version (Releases) et dans le dossier `doc/`.

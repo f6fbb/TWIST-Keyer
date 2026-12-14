@@ -1,0 +1,17 @@
+# PlatformIO / VS Code
+.pio/
+.vscode/
+
+# Binaires generes par tools/webflash.py (publies dans les Releases)
+webflash/firmware/
+
+# Fichiers temporaires de Word et sauvegardes Eagle
+~$*
+*.b#[0-9]
+*.s#[0-9]
+*.l#[0-9]
+
+# Traces et configurations de cartes : peuvent contenir des mots de passe WiFi
+*.log
+config.txt
+config.json
