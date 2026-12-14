@@ -52,10 +52,12 @@ Schematics and board files are in [`hardware/`](hardware/).
 Example script:
 
 ```
-MODE CW 15
 LOOP
-  SEND "$_CALL $_LOC  "
-  TWIST L
+  MODE CW 15
+  SEND "VVV DE $_CALL $_LOC"
+  DELAY 2000
+  MODE TWIST L          # long frame: callsign + locator from the configuration
+  SEND "$_CALL"
   DELAY 30000
 ENDLOOP
 ```
