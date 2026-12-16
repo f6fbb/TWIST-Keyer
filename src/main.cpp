@@ -272,6 +272,11 @@ static const gpio_num_t held[] = {(gpio_num_t)PIN_KEY, (gpio_num_t)PIN_TONE, (gp
 static void sleepLoop() {
     if (!config.sleep || apActive() || keyerBusy()) return;
     if (digitalRead(PIN_BUTTON) == LOW) return;         // appui en cours
+    // Tonalite sans PTT : l'emetteur reste en emission pendant les pauses.
+    // Le sommeil arrete le LEDC et fige la broche de tonalite a 0 ou 1 : la
+    // tension de repos (mi-tension) changerait et ferait un claquement. En
+    // mode PTT, l'emetteur est coupe pendant les pauses : sommeil permis.
+    if (config.tone && !config.ptt_mode) return;
 #if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
     // Carte reliee a un PC par l'USB : pas de sommeil. Le sommeil leger coupe
     // l'USB, le port COM apparaitrait et disparaitrait a chaque pause (page de

@@ -161,13 +161,20 @@ static bool tone_on = false;
 #if defined(ESP8266)
 // Tonalite sur TXD : signal carre produit par le generateur de forme d'onde
 // du coeur ESP8266 (timer materiel, independant de loop() et du Ticker).
+// Entre les elements, la broche n'est plus mise a 0 : elle garde un signal
+// carre a 50 % a TONE_IDLE_FREQ, que le filtre RC a deux cellules (4,7 kohm /
+// 47 nF, ~720 Hz chacune) lisse en une tension continue egale a la moitie de
+// l'alimentation. La valeur moyenne ne change plus au debut et a la fin de
+// chaque element : plus de claquement. 10 kHz : residu d'environ 1 % apres le
+// filtre (-35 dB), hors de la bande audio de l'emetteur, pour une charge du
+// processeur raisonnable (une interruption toutes les 50 us).
+#define TONE_IDLE_FREQ 10000
 static bool serial_off = false;
 
 static void toneOut(bool on) {
     if (!config.tone || on == tone_on) return;
     tone_on = on;
-    if (on) tone(PIN_TONE, config.tone_freq);
-    else noTone(PIN_TONE);                  // broche a 0
+    tone(PIN_TONE, on ? config.tone_freq : TONE_IDLE_FREQ);
 }
 
 // Option tonalite : TXD passe de l'UART (traces) a la sortie audio, ou l'inverse
@@ -180,10 +187,11 @@ void toneSetup() {
             serial_off = true;
         }
         pinMode(PIN_TONE, OUTPUT);
-        if (!tone_on) digitalWrite(PIN_TONE, LOW);
+        if (!tone_on) tone(PIN_TONE, TONE_IDLE_FREQ);   // repos : mi-tension apres filtrage
     }
     else {
-        if (tone_on) { noTone(PIN_TONE); tone_on = false; }
+        if (serial_off) noTone(PIN_TONE);   // arrete aussi le signal de repos
+        tone_on = false;
         if (serial_off) {
             Serial.begin(115200, SERIAL_8N1, SERIAL_TX_ONLY);
             serial_off = false;
@@ -195,28 +203,34 @@ void toneSetup() {
 // ESP32 : tonalite par le peripherique LEDC sur une broche dediee (signal
 // carre, rapport cyclique 50 %), independant du processeur. Pas de conflit
 // avec les traces, qui passent par l'USB.
+// Entre les elements, la broche n'est plus mise a 0 : elle garde un signal
+// carre a 50 % mais a TONE_IDLE_FREQ, bien au-dessus du filtre RC de la carte
+// (10 kohm / 22 nF, ~720 Hz), qui le lisse en une tension continue egale a la
+// moitie de l'alimentation. La valeur moyenne ne change donc plus au debut et
+// a la fin de chaque element : plus de saut de tension a travers le
+// condensateur de liaison, donc plus de claquement. Seule la frequence change.
+#define TONE_IDLE_FREQ 100000           // Hz ; residu ~1 % apres le filtre, inaudible
+#define TONE_RES_BITS  8                // 80 MHz / 256 : jusqu'a 312 kHz
+#define TONE_DUTY      128              // 128/256 = 50 %
 static bool ledc_on = false;
-static uint16_t ledc_freq = 0;
 
 static void toneOut(bool on) {
     if (!config.tone || on == tone_on) return;
     tone_on = on;
-    if (on && ledc_freq != config.tone_freq) {
-        ledcChangeFrequency(PIN_TONE, config.tone_freq, 10);
-        ledc_freq = config.tone_freq;
-    }
-    ledcWrite(PIN_TONE, on ? 512 : 0);      // 512/1024 = 50 %, 0 = broche a 0
+    ledcChangeFrequency(PIN_TONE, on ? config.tone_freq : TONE_IDLE_FREQ, TONE_RES_BITS);
+    ledcWrite(PIN_TONE, TONE_DUTY);
 }
 
 void toneSetup() {
     if (config.tone_freq < 100 || config.tone_freq > 5000) config.tone_freq = 800;
     if (config.tone) {
         if (!ledc_on) {
-            ledcAttach(PIN_TONE, config.tone_freq, 10);
-            ledc_freq = config.tone_freq;
+            ledcAttach(PIN_TONE, TONE_IDLE_FREQ, TONE_RES_BITS);
             ledc_on = true;
+            tone_on = false;
         }
-        if (!tone_on) ledcWrite(PIN_TONE, 0);
+        if (!tone_on) ledcChangeFrequency(PIN_TONE, TONE_IDLE_FREQ, TONE_RES_BITS);
+        ledcWrite(PIN_TONE, TONE_DUTY);     // repos : mi-tension apres filtrage
     }
     else {
         if (ledc_on) { ledcDetach(PIN_TONE); ledc_on = false; }
