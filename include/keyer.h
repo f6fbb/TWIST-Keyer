@@ -17,7 +17,7 @@ the Free Software Foundation, either version 3 of the License, or
 
 #include <Arduino.h>
 
-#define KEYER_VERSION "0.2.1"
+#define KEYER_VERSION "0.2.2"
 
 #if defined(ESP8266)
 
@@ -158,6 +158,7 @@ void diagStep(uint8_t n);                       // derniere etape atteinte (surv
 #if HAS_RGB
 #define RGB_LEVEL 24                            // luminosite (0..255) : discrete et econome
 void rgbSet(uint8_t r, uint8_t g, uint8_t b);   // alimente la LED si besoin
+void rgbWrite(uint8_t r, uint8_t g, uint8_t b); // ecriture directe (timings WS2812B-2020-V6)
 bool rgbKeyMode();                              // la manipulation pilote la LED RGB
 #endif
 bool keyerBusy();                               // emission en cours

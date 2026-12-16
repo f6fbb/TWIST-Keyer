@@ -15,13 +15,34 @@ peut alors dormir (sommeil leger) pendant les DELAY.
 #if defined(ESP8266)
 #include <ESP8266WiFi.h>
 #include <ESP8266WebServer.h>
-static ESP8266WebServer server(80);
+typedef ESP8266WebServer BaseServer;
 #else
 #include <WiFi.h>
 #include <WebServer.h>
 #include <Update.h>
-static WebServer server(80);
+typedef WebServer BaseServer;
 #endif
+
+// Le serveur web de l'Arduino ne traite qu'une connexion a la fois. Les
+// navigateurs (Safari, Chrome) ouvrent souvent une connexion d'avance, sans
+// requete, ou gardent la precedente ouverte : le serveur attend alors jusqu'a
+// 5 s (HTTP_MAX_DATA_WAIT) qu'elle envoie quelque chose, avant de passer a la
+// connexion qui porte la vraie requete. On abandonne une connexion muette
+// apres IDLE_DROP_MS (une vraie requete arrive en quelques millisecondes).
+#define IDLE_DROP_MS 500
+class QuickServer : public BaseServer {
+public:
+    using BaseServer::BaseServer;
+    void handleClientQuick() {
+        if ((_currentStatus == HC_WAIT_READ || _currentStatus == HC_WAIT_CLOSE)
+            && !_currentClient.available() && (millis() - _statusChange) > IDLE_DROP_MS) {
+            _currentClient.stop();
+            _currentStatus = HC_NONE;
+        }
+        handleClient();
+    }
+};
+static QuickServer server(80);
 static DNSServer dns;
 
 static const IPAddress ap_ip(192, 168, 4, 1);
@@ -99,23 +120,59 @@ static const char HEAD[] PROGMEM = R"(<!DOCTYPE html><html><head><meta charset='
 <meta name='viewport' content='width=device-width,initial-scale=1'><title>TWIST-Keyer</title>
 <style>body{font-family:sans-serif;margin:0 auto;max-width:640px;padding:8px;background:#f4f4f4}
 h1{font-size:1.3em;background:#1f4e79;color:#fff;padding:8px;margin:0 0 8px}
-nav a{margin-right:12px}table{border-collapse:collapse;width:100%}td{padding:4px;border-bottom:1px solid #ddd}
-input[type=text],input[type=password],input[type=number]{width:95%}textarea{width:100%;font-family:monospace}
+nav a{margin-right:12px}table{border-collapse:collapse;width:100%;table-layout:fixed}td:first-child{width:60%}td{padding:4px;border-bottom:1px solid #ddd}
+input[type=text],input[type=password],input[type=number]{width:100%;box-sizing:border-box;font-size:16px}textarea{width:100%;box-sizing:border-box;font-family:monospace;font-size:16px}
 button{padding:6px 14px;margin:4px 4px 4px 0}.err{color:#b00;font-weight:bold}.ok{color:#070;font-weight:bold}
 pre{background:#fff;padding:6px;font-size:.85em}</style></head><body>
 <h1>TWIST-Keyer</h1><nav><a href='/'>État</a><a href='/config'>Configuration</a><a href='/script'>Script</a><a href='/update'>Mise à jour</a></nav><hr>)";
 
-static const char FOOT[] PROGMEM = "<hr><small>TWIST-Keyer " KEYER_VERSION " (" CHIP_NAME ") - F6FBB</small></body></html>";
+// Le script retire le focus que la fenetre de connexion de l'iPhone (portail
+// captif) donne au premier champ de saisie : sinon le clavier s'ouvre et la page
+// est agrandie sur ce champ.
+static const char FOOT[] PROGMEM = "<hr><small>TWIST-Keyer " KEYER_VERSION " (" CHIP_NAME ") - F6FBB</small>"
+    "<script>addEventListener('load',function(){var e=document.activeElement;if(e&&e.blur)e.blur()})</script></body></html>";
+
+// Pages envoyees par blocs d'environ 1,4 ko (un paquet TCP) au lieu d'un
+// envoi par morceau de texte : chaque sendContent() part en plusieurs petits
+// paquets, et avec l'algorithme de Nagle chacun attendait l'accuse de
+// reception du precedent (jusqu'a 200 ms avec un iPhone) : 4 a 5 s par page.
+static char obuf[1401];
+static size_t olen = 0;
+
+static void oflush() {
+    if (!olen) return;
+    obuf[olen] = '\0';
+    server.sendContent(obuf);
+    olen = 0;
+}
+
+static void out(const char *s) {
+    while (*s) {
+        if (olen >= sizeof(obuf) - 1) oflush();
+        obuf[olen++] = *s++;
+    }
+}
+
+static void outP(PGM_P p) {             // texte en PROGMEM (ESP8266)
+    char c;
+    while ((c = pgm_read_byte(p++)) != '\0') {
+        if (olen >= sizeof(obuf) - 1) oflush();
+        obuf[olen++] = c;
+    }
+}
 
 static void pageBegin() {
     ap_last = millis();
+    server.client().setNoDelay(true);   // pas d'attente de Nagle sur le dernier bloc
+    olen = 0;
     server.setContentLength(CONTENT_LENGTH_UNKNOWN);
     server.send(200, "text/html; charset=utf-8", "");
-    server.sendContent_P(HEAD);
+    outP(HEAD);
 }
 
 static void pageEnd() {
-    server.sendContent_P(FOOT);
+    outP(FOOT);
+    oflush();
     server.sendContent("");             // fin du transfert par blocs
 }
 
@@ -135,10 +192,10 @@ static void sendEscaped(const char *s) {
         if (rep) { while (*rep) buf[n++] = *rep++; }
         else buf[n++] = *s;
         s++;
-        if (n >= sizeof(buf) - 8) { buf[n] = '\0'; server.sendContent(buf); n = 0; }
+        if (n >= sizeof(buf) - 8) { buf[n] = '\0'; out(buf); n = 0; }
     }
     buf[n] = '\0';
-    if (n) server.sendContent(buf);
+    if (n) out(buf);
 }
 
 static void redirect(const char *to) {
@@ -179,7 +236,7 @@ up();setInterval(up,2000);
 
 static void handleRoot() {
     pageBegin();
-    server.sendContent_P(HOME);
+    outP(HOME);
     pageEnd();
 }
 
@@ -222,25 +279,25 @@ static void handleRun() {
 static void field(const char *label, const char *name, const char *value, const char *type = "text", const char *extra = "") {
     char buf[200];
     snprintf(buf, sizeof(buf), "<tr><td>%s</td><td><input type='%s' name='%s' %s value='", label, type, name, extra);
-    server.sendContent(buf);
+    out(buf);
     sendEscaped(value);
-    server.sendContent("'></td></tr>");
+    out("'></td></tr>");
 }
 
 static void check(const char *label, const char *name, bool on) {
     char buf[160];
     snprintf(buf, sizeof(buf), "<tr><td>%s</td><td><input type='checkbox' name='%s'%s></td></tr>", label, name, on ? " checked" : "");
-    server.sendContent(buf);
+    out(buf);
 }
 
 static void configPage(const char *msg, bool error) {
     pageBegin();
     if (msg) {
-        server.sendContent(error ? "<p class='err'>" : "<p class='ok'>");
+        out(error ? "<p class='err'>" : "<p class='ok'>");
         sendEscaped(msg);
-        server.sendContent("</p>");
+        out("</p>");
     }
-    server.sendContent("<form method='post' action='/config'><table>");
+    out("<form method='post' action='/config'><table>");
     field("Indicatif", "call", config.callsign, "text", "maxlength='11'");
     field("Locator", "loc", config.locator, "text", "maxlength='10'");
     check("Sortie inversée (active à l'état bas)", "inv", config.key_invert);
@@ -271,7 +328,7 @@ static void configPage(const char *msg, bool error) {
     char num[8];
     snprintf(num, sizeof(num), "%u", config.ap_minutes);
     field("Durée du point d'accès (min, 0 = permanent)", "apmin", num, "number", "min='0' max='1440'");
-    server.sendContent("</table><button>Enregistrer</button></form>"
+    out("</table><button>Enregistrer</button></form>"
                        "<p><small>Le nom et le mot de passe du point d'accès s'appliquent à son prochain démarrage "
                        "(bouton ou mise sous tension).<br>En mode PTT, GPIO3 commande le passage en émission "
                        "et seule la tonalité (TXD) est manipulée : cocher aussi la tonalité.</small></p>");
@@ -354,15 +411,15 @@ Expressions : $_LOOP (tour de la boucle, depuis 1), + - * / %,
 static void scriptPage(const char *text, const char *msg, bool error) {
     pageBegin();
     if (msg) {
-        server.sendContent(error ? "<p class='err'>" : "<p class='ok'>");
+        out(error ? "<p class='err'>" : "<p class='ok'>");
         sendEscaped(msg);
-        server.sendContent("</p>");
+        out("</p>");
     }
-    server.sendContent("<form method='post' action='/script'><textarea name='s' rows='18' spellcheck='false'>");
+    out("<form method='post' action='/script'><textarea name='s' rows='18' spellcheck='false'>");
     sendEscaped(text);
-    server.sendContent("</textarea><br><button name='a' value='check'>Vérifier</button>"
+    out("</textarea><br><button name='a' value='check'>Vérifier</button>"
                        "<button name='a' value='save'>Enregistrer et lancer</button></form>");
-    server.sendContent_P(SCRIPT_HELP);
+    outP(SCRIPT_HELP);
     pageEnd();
 }
 
@@ -444,10 +501,10 @@ document.getElementById('f').onsubmit=function(e){
 
 static void handleUpdateGet() {
     pageBegin();
-    server.sendContent_P(UPDATE_PAGE);
-    server.sendContent("<!-- ");
-    server.sendContent(FW_MARK);        // reference : garde la signature dans le binaire
-    server.sendContent(" -->");
+    outP(UPDATE_PAGE);
+    out("<!-- ");
+    out(FW_MARK);        // reference : garde la signature dans le binaire
+    out(" -->");
     pageEnd();
 }
 
@@ -559,7 +616,7 @@ void webLoop() {
     if (restart_request && (int32_t)(millis() - restart_at) >= 0) ESP.restart();
     if (!ap_on) return;
     dns.processNextRequest();
-    server.handleClient();
+    server.handleClientQuick();
     if (WiFi.softAPgetStationNum() > 0) ap_last = millis();    // jamais de coupure avec un client
     if (config.ap_minutes && (millis() - ap_last) > (uint32_t)config.ap_minutes * 60000UL)
         apStop();

@@ -272,6 +272,14 @@ static const gpio_num_t held[] = {(gpio_num_t)PIN_KEY, (gpio_num_t)PIN_TONE, (gp
 static void sleepLoop() {
     if (!config.sleep || apActive() || keyerBusy()) return;
     if (digitalRead(PIN_BUTTON) == LOW) return;         // appui en cours
+#if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
+    // Carte reliee a un PC par l'USB : pas de sommeil. Le sommeil leger coupe
+    // l'USB, le port COM apparaitrait et disparaitrait a chaque pause (page de
+    // flash web, moniteur serie) ; la carte est alors alimentee par l'USB,
+    // la consommation n'a pas d'importance. isPlugged() : trames USB recues
+    // du PC dans les derniers instants.
+    if (Serial.isPlugged()) return;
+#endif
     uint32_t ms = scriptIdleMs();
     uint32_t e = rgbNextEdge();
     if (e < ms) ms = e;
@@ -338,10 +346,10 @@ void setup() {
     // lui qui fait redemarrer la carte au demarrage du WiFi
     REG_WRITE(RTC_CNTL_BROWN_OUT_REG, 0);
     // Diagnostic : LED RGB blanche, puis 5 s pour laisser le PC ouvrir le port USB
-    rgbLedWrite(PIN_RGB, 16, 16, 16);
+    rgbWrite(16, 16, 16);
     Serial.begin(115200);
     for (int i = 5; i > 0; --i) { Serial.printf("TWIST-Keyer diag : %d\n", i); delay(1000); }
-    rgbLedWrite(PIN_RGB, 0, 0, 0);
+    rgbWrite(0, 0, 0);
 #endif
 #if defined(ESP8266)
     Serial.begin(115200, SERIAL_8N1, SERIAL_TX_ONLY);

@@ -17,6 +17,7 @@ decale d'un bit a chaque tick ; quand il vaut 0x80000000, il est epuise.
 #include <Ticker.h>
 #if !defined(ESP8266)
 #include "driver/gpio.h"
+#include "esp32-hal-periman.h"      // perimanGetPinBusType() (LED RGB)
 #endif
 
 static Ticker ticker;
@@ -237,6 +238,35 @@ static bool rgb_hold = false;           // emission en cours : rester alimentee
 static bool rgb_pwr = false;
 static uint32_t rgb_cur = 0;            // couleur affichee (0 = eteinte)
 
+// Ecriture d'une couleur (ordre V-R-B) avec les durees de la WS2812B-2020-V6 :
+// T0H 220-380 ns, T1H, T0L et T1L 580 ns-1 us, periode >= 1,25 us.
+// rgbLedWrite() du core Arduino envoie 400/800 ns pour un 0 et 800/400 ns pour
+// un 1 : T0H trop long et T1L trop court pour la V6, qui lit alors des couleurs
+// aleatoires (la LED des cartes C3-Zero, plus tolerante, s'en accommode).
+// RMT a 10 MHz : durees en pas de 100 ns.
+#define RGB_T0H 3       // 0 : 300 ns haut, 1000 ns bas
+#define RGB_T0L 10
+#define RGB_T1H 7       // 1 : 700 ns haut,  600 ns bas
+#define RGB_T1L 6
+
+void rgbWrite(uint8_t r, uint8_t g, uint8_t b) {
+    // Canal RMT ouvert au premier appel, ou de nouveau si la broche a ete
+    // reprise entre-temps (pinMode() la detache du RMT)
+    if (perimanGetPinBusType(PIN_RGB) != ESP32_BUS_TYPE_RMT_TX) {
+        if (!rmtInit(PIN_RGB, RMT_TX_MODE, RMT_MEM_NUM_BLOCKS_1, 10000000)) return;
+    }
+    rmt_data_t d[24];
+    uint32_t grb = ((uint32_t)g << 16) | ((uint32_t)r << 8) | b;
+    for (int i = 0; i < 24; i++) {
+        bool one = grb & (1UL << (23 - i));
+        d[i].level0 = 1;
+        d[i].duration0 = one ? RGB_T1H : RGB_T0H;
+        d[i].level1 = 0;
+        d[i].duration1 = one ? RGB_T1L : RGB_T0L;
+    }
+    rmtWrite(PIN_RGB, d, 24, RMT_WAIT_FOR_EVER);    // la ligne reste ensuite au niveau bas (> 280 us : latch)
+}
+
 static void rgbPower(bool on) {
 #ifdef PIN_RGB_PWR
     if (on == rgb_pwr) return;
@@ -257,7 +287,7 @@ void rgbSet(uint8_t r, uint8_t g, uint8_t b) {
     uint32_t c = ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
     if (c) rgbPower(true);
     if (rgb_pwr && c != rgb_cur) {
-        rgbLedWrite(PIN_RGB, r, g, b);  // envoie V-R-B (WS2812B standard)
+        rgbWrite(r, g, b);
         rgb_cur = c;
     }
     if (!c && !rgb_hold) rgbPower(false);
