@@ -11,7 +11,7 @@ frames can start at any second.
 It is a very simplified version of FbBalise, for beacons that only need on/off
 keying.
 
-![TWIST-Keyer ESP32-C3 board](doc/img/c3_board_en.png)
+<p align="center"><img src="doc/img/twist-keyer-c3.png" alt="TWIST-Keyer C3 board" width="360"></p>
 
 ## Features
 
@@ -32,9 +32,13 @@ keying.
 
 | Board | Notes |
 |---|---|
-| **TWIST-Keyer C3** (recommended) | ESP32-C3-MINI-1, 5 to 18 V input, USB-C, RGB LED, both outputs, extension connector (GPS with 1PPS, etc.) |
+| **TWIST-Keyer C3** (recommended) | ESP32-C3-MINI-1, 55 × 36 mm, 5 to 18 V input, USB-C, RGB LED, both outputs, extension connector (GPS with 1PPS, etc.) |
 | Waveshare ESP32-C3-Zero | Same firmware and pinout, for testing |
-| ESP-01 / ESP-01S | First version (ESP8266), 3 cm × 3 cm board, open-drain output only |
+| ESP-01 / ESP-01S | First version (ESP8266), 30 × 30 mm board, open-drain output only |
+
+Connectors and pin functions of the TWIST-Keyer C3 board:
+
+![TWIST-Keyer C3 board: connectors and pin functions](doc/img/c3_board_en.png)
 
 Schematics and board files are in [`hardware/`](hardware/).
 
