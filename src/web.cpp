@@ -87,6 +87,7 @@ void apStart() {
     DIAG(8);
     ap_on = true;
     ap_last = millis();
+    rgbKeyRefresh();                    // LED de manipulation : passe au vert tout de suite
 }
 
 void apStop() {
@@ -101,6 +102,7 @@ void apStop() {
     delay(1);
 #endif
     ap_on = false;
+    rgbKeyRefresh();                    // LED de manipulation : passe au bleu tout de suite
 }
 
 bool apActive() { return ap_on; }
@@ -316,7 +318,7 @@ static void configPage(const char *msg, bool error) {
 #endif
     char hz[8];
     snprintf(hz, sizeof(hz), "%u", config.tone_freq);
-    field("Fréquence de la tonalité (Hz)", "tfreq", hz, "number", "min='100' max='5000'");
+    field("Fréquence de la tonalité CW (Hz)", "tfreq", hz, "number", "min='100' max='5000'");
     check("Sortie en PTT (active pendant toute l'émission)", "ptt", config.ptt_mode);
     char ms[8];
     snprintf(ms, sizeof(ms), "%u", config.ptt_lead);
@@ -399,8 +401,9 @@ static void handleConfigPost() {
 // ---- Script ----
 
 static const char SCRIPT_HELP[] PROGMEM = R"(<pre># commentaire
-MODE CW &lt;mots/min&gt;          MODE OPERA OPERA05|1|2|4|8|32|65|2H
-MODE TWIST S|L                SEND "texte"  ($_CALL $_LOC $_LOC:4 $_LOOP)
+MODE CW &lt;mots/min&gt; [ton]    MODE OPERA OPERA05|1|2|4|8|32|65|2H [ton]
+MODE TWIST S|L [ton]          SEND "texte"  ($_CALL $_LOC $_LOC:4 $_LOOP)
+ton en Hz ; sans ton : CW = tonalité de la configuration, OPERA et TWIST = 1500 Hz
 DELAY &lt;ms&gt;   TUNE &lt;ms&gt;      LOOP [n] ... ENDLOOP   BREAK
 IF (cond) / ELSIF (cond) / ELSE / ENDIF
 Expressions : $_LOOP (tour de la boucle, depuis 1), + - * / %,

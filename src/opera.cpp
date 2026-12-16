@@ -138,7 +138,7 @@ static bool OperaMakeSymbols(const char *call, uint32_t *buf)
 
     // Align the last digit on the third position of Callsign
     int lastdigit = 0;
-    for (int i = 0 ; i < strlen(call) ; i++) {
+    for (int i = 0 ; i < (int)strlen(call) ; i++) {
         if (!isalnum(call[i]) && call[i] != ' ') return true;   // Check only alnum and space characters
         if (isdigit(call[i])) lastdigit = i;
     }

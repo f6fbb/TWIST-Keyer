@@ -17,7 +17,7 @@ the Free Software Foundation, either version 3 of the License, or
 
 #include <Arduino.h>
 
-#define KEYER_VERSION "0.2.2"
+#define KEYER_VERSION "0.2.3"
 
 #if defined(ESP8266)
 
@@ -148,6 +148,9 @@ void keyOut(bool on);                           // element manipule (sortie OOK,
 void keyIdle();                                 // tout au repos (GPIO3, LED, tonalite)
 void ledSet(bool on);                           // LED (si autorisee dans la config)
 void toneSetup();                               // applique l'option tonalite (TXD)
+#define TONE_DIGITAL_HZ 1500                    // tonalite OPERA / TWIST sans ton dans le MODE
+void rgbKeyRefresh();                           // couleur de l'element en cours apres un changement du point d'acces
+void keyerToneFreq(uint16_t hz);                // tonalite du MODE en cours (Hz), 0 = configuration
 float supplyVoltage();                          // tension d'alimentation (V), < 0 si non mesurable
 #ifdef DIAG_BOOT
 void diagStep(uint8_t n);                       // derniere etape atteinte (survit au reset)

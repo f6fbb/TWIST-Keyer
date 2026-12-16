@@ -53,26 +53,40 @@ Schematics and board files are in [`hardware/`](hardware/).
    the configuration page opens (address 192.168.4.1).
 3. **Set** your callsign and locator, then write or adapt the script.
 
-Example script:
+Default script (loaded until a script is saved): callsign and locator twice
+in CW followed by a carrier, and a long TWIST frame one loop out of four:
 
 ```
+# TWIST-Keyer : default script
+MODE CW 15
 LOOP
-  MODE CW 15
-  SEND "VVV DE $_CALL $_LOC"
-  DELAY 2000
-  MODE TWIST L          # long frame: callsign + locator from the configuration
-  SEND "$_CALL"
-  DELAY 30000
+  IF ($_LOOP % 4 = 0)  # TWIST after 3 x CW
+    MODE TWIST L
+    SEND "$_CALL"
+    MODE CW 15
+    SEND "  "
+    TUNE 16630
+  ELSE
+    LOOP 2
+      SEND "$_CALL $_LOC  "
+    ENDLOOP
+    TUNE 32000
+  ENDIF
+  SEND "  "
 ENDLOOP
 ```
+
+`MODE TWIST L` without a tone uses 1500 Hz for the audio tone, CW uses the
+tone frequency of the configuration (800 Hz by default). The locator is added
+automatically to the long TWIST frame.
 
 ## Documentation
 
 User manual, in English and in French (PDF, with the Word source in
 [`doc/`](doc/)):
 
-- English: [TWIST-Keyer_0_2_2_EN.pdf](doc/TWIST-Keyer_0_2_2_EN.pdf)
-- Français : [TWIST-Keyer_0_2_2.pdf](doc/TWIST-Keyer_0_2_2.pdf)
+- English: [TWIST-Keyer_0_2_3_EN.pdf](doc/TWIST-Keyer_0_2_3_EN.pdf)
+- Français : [TWIST-Keyer_0_2_3.pdf](doc/TWIST-Keyer_0_2_3.pdf)
 
 Both are also attached to each
 [release](https://github.com/f6fbb/TWIST-Keyer/releases). The web pages of the
@@ -122,5 +136,5 @@ sortie qui manipule l'émetteur. Il se configure depuis un navigateur via son
 propre point d'accès WiFi (`TWIST-Keyer-XXXX`). La carte recommandée est la
 carte ESP32-C3 (alimentation 5 à 18 V, sortie drain ouvert et sortie par
 tension positive 5 à 16 V). La documentation complète en français est dans
-[`doc/TWIST-Keyer_0_2_2.pdf`](doc/TWIST-Keyer_0_2_2.pdf) et en PDF avec chaque
+[`doc/TWIST-Keyer_0_2_3.pdf`](doc/TWIST-Keyer_0_2_3.pdf) et en PDF avec chaque
 version (Releases).

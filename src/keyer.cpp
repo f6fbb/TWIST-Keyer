@@ -157,6 +157,12 @@ void ledSet(bool on) {
 }
 
 static bool tone_on = false;
+// Frequence choisie par le script (MODE ... <ton>), 0 = celle de la configuration
+static uint16_t tone_script = 0;
+
+void keyerToneFreq(uint16_t hz) { tone_script = hz; }
+
+static uint16_t toneFreq() { return tone_script ? tone_script : config.tone_freq; }
 
 #if defined(ESP8266)
 // Tonalite sur TXD : signal carre produit par le generateur de forme d'onde
@@ -174,7 +180,7 @@ static bool serial_off = false;
 static void toneOut(bool on) {
     if (!config.tone || on == tone_on) return;
     tone_on = on;
-    tone(PIN_TONE, on ? config.tone_freq : TONE_IDLE_FREQ);
+    tone(PIN_TONE, on ? toneFreq() : TONE_IDLE_FREQ);
 }
 
 // Option tonalite : TXD passe de l'UART (traces) a la sortie audio, ou l'inverse
@@ -217,7 +223,7 @@ static bool ledc_on = false;
 static void toneOut(bool on) {
     if (!config.tone || on == tone_on) return;
     tone_on = on;
-    ledcChangeFrequency(PIN_TONE, on ? config.tone_freq : TONE_IDLE_FREQ, TONE_RES_BITS);
+    ledcChangeFrequency(PIN_TONE, on ? toneFreq() : TONE_IDLE_FREQ, TONE_RES_BITS);
     ledcWrite(PIN_TONE, TONE_DUTY);
 }
 
@@ -311,14 +317,24 @@ bool rgbKeyMode() {
     return config.rgb && config.rgb_key && scriptRunning();
 }
 
-// Element manipule : vert (que le point d'acces soit actif ou non)
+// Element manipule : vert si le point d'acces est actif, bleu s'il est coupe
+static bool rgb_lit = false;            // element en cours (LED allumee)
+
 static void rgbKey(bool on) {
+    rgb_lit = on;
     if (!rgbKeyMode()) return;
     if (on) {
         if (apActive()) rgbSet(0, RGB_LEVEL, 0);    // vert : point d'acces actif
         else rgbSet(0, 0, RGB_LEVEL);               // bleu : point d'acces coupe
     }
     else rgbSet(0, 0, 0);
+}
+
+// Point d'acces demarre ou arrete pendant un element (bouton pendant un
+// TUNE, par exemple) : couleur mise a jour tout de suite, sans attendre
+// l'element suivant.
+void rgbKeyRefresh() {
+    if (rgb_lit) rgbKey(true);
 }
 
 static void rgbTxBegin() {
@@ -334,6 +350,7 @@ static void rgbTxEnd() {
 }
 #else
 static void rgbKey(bool) {}
+void rgbKeyRefresh() {}
 static void rgbTxBegin() {}
 static void rgbTxEnd() {}
 #endif

@@ -3,9 +3,11 @@
 TWIST-Keyer - interpreteur de script (sous-ensemble de celui de FbBalise)
 
   # commentaire                    (jusqu'a la fin de la ligne)
-  MODE CW <mots/min> [ton]         ton ignore (OOK), accepte pour la
-  MODE OPERA <OPERA05|05|1|...>    compatibilite avec les scripts FbBalise
-  MODE TWIST <S|L|SHORT|LONG>
+  MODE CW <mots/min> [ton]         ton : frequence de la tonalite (Hz, 100
+  MODE OPERA <OPERA05|05|1|...> [ton]   a 5000) pour ce mode, si l'option
+  MODE TWIST <S|L|SHORT|LONG> [ton]     tonalite est cochee ; sans ton :
+                                   CW = configuration, OPERA et
+                                   TWIST = 1500 Hz
   SEND "texte"                     CW : texte ; OPERA : indicatif ;
                                    TWIST : indicatif [locator]
                                    variables $_CALL, $_LOC[ATOR][:n], $_LOOP,
@@ -476,6 +478,11 @@ static bool execCommand(int argc, char **args, bool *started) {
 
     if (isKeyword(cmd, "MODE")) {
         if (argc < 3 || argc > 4) return fail("MODE : nombre d'arguments");
+        uint32_t hz = 0;                // tonalite du mode, 0 = configuration
+        if (argc == 4) {
+            if (!getNumber(args[3], hz)) return false;
+            if (hz < 100 || hz > 5000) return fail("tonalité invalide (%s), 100 à 5000 Hz", args[3]);
+        }
         if (strcasecmp(args[1], "CW") == 0) {
             uint32_t v;
             if (!getNumber(args[2], v)) return false;
@@ -499,6 +506,10 @@ static bool execCommand(int argc, char **args, bool *started) {
             mode = M_TWIST;
         }
         else return fail("mode %s non disponible (CW, OPERA, TWIST)", args[1]);
+        // Sans ton : CW a la frequence de la configuration, OPERA et TWIST a
+        // TONE_DIGITAL_HZ (1500 Hz, milieu de la bande audio des decodeurs)
+        if (argc < 4 && mode != M_CW) hz = TONE_DIGITAL_HZ;
+        if (!checking) keyerToneFreq((uint16_t)hz);
         return true;
     }
 
@@ -528,7 +539,7 @@ static bool execCommand(int argc, char **args, bool *started) {
             if (checking) return true;
             keyerWords(buf, nb, 128);
         }
-        snprintf(last_tx, sizeof(last_tx), "%s %s", mode == M_CW ? "CW" : mode == M_OPERA ? "OPERA" : "TWIST", text);
+        snprintf(last_tx, sizeof(last_tx), "%s %.57s", mode == M_CW ? "CW" : mode == M_OPERA ? "OPERA" : "TWIST", text);
         *started = true;
         return true;
     }
@@ -697,6 +708,7 @@ void scriptStart() {
         return;
     }
     mode = M_NONE;
+    keyerToneFreq(0);
     restartFromTop();
     idle_lines = 0;
     running = true;
@@ -705,6 +717,7 @@ void scriptStart() {
 
 void scriptStop() {
     keyerStop();
+    keyerToneFreq(0);
     running = false;
     waiting = false;
     strlcpy(status, "Arrêté", sizeof(status));
