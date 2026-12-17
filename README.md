@@ -86,7 +86,7 @@ User manual, in English and in French (PDF, with the Word source in
 [`doc/`](doc/)):
 
 - English: [TWIST-Keyer_0_2_3_EN.pdf](doc/TWIST-Keyer_0_2_3_EN.pdf)
-- Français : [TWIST-Keyer_0_2_3.pdf](doc/TWIST-Keyer_0_2_3.pdf)
+- Français : [TWIST-Keyer_0_2_3_FR.pdf](doc/TWIST-Keyer_0_2_3_FR.pdf)
 
 Both are also attached to each
 [release](https://github.com/f6fbb/TWIST-Keyer/releases). The web pages of the
@@ -136,5 +136,5 @@ sortie qui manipule l'émetteur. Il se configure depuis un navigateur via son
 propre point d'accès WiFi (`TWIST-Keyer-XXXX`). La carte recommandée est la
 carte ESP32-C3 (alimentation 5 à 18 V, sortie drain ouvert et sortie par
 tension positive 5 à 16 V). La documentation complète en français est dans
-[`doc/TWIST-Keyer_0_2_3.pdf`](doc/TWIST-Keyer_0_2_3.pdf) et en PDF avec chaque
+[`doc/TWIST-Keyer_0_2_3_FR.pdf`](doc/TWIST-Keyer_0_2_3_FR.pdf) et en PDF avec chaque
 version (Releases).

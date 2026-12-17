@@ -402,7 +402,8 @@ static void handleConfigPost() {
 
 static const char SCRIPT_HELP[] PROGMEM = R"(<pre># commentaire
 MODE CW &lt;mots/min&gt; [ton]    MODE OPERA OPERA05|1|2|4|8|32|65|2H [ton]
-MODE TWIST S|L [ton]          SEND "texte"  ($_CALL $_LOC $_LOC:4 $_LOOP)
+MODE TWIST S|L [ton]          SEND "texte"  ($_CALL $_LOC $_LOC:4 $_LOOP $_SPEED $_VOLTAGE $(calcul))
+                              valeur:n = n décimales, valeur,c = point remplacé par c (ex. $_VOLTAGE,V)
 ton en Hz ; sans ton : CW = tonalité de la configuration, OPERA et TWIST = 1500 Hz
 DELAY &lt;ms&gt;   TUNE &lt;ms&gt;      LOOP [n] ... ENDLOOP   BREAK
 IF (cond) / ELSIF (cond) / ELSE / ENDIF

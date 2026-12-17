@@ -13,6 +13,11 @@ TWIST-Keyer - interpreteur de script (sous-ensemble de celui de FbBalise)
                                    variables $_CALL, $_LOC[ATOR][:n], $_LOOP,
                                    $_SPEED (vitesse CW, mots/min),
                                    $_VOLTAGE (tension d'alimentation, ex. 12.3)
+                                   $(expression) : resultat d'un calcul,
+                                   ex. $(ROUND($_VOLTAGE))
+                                   suffixes des valeurs numeriques :
+                                   :n = n decimales, ,c = point remplace
+                                   par c (ex. $_VOLTAGE,V -> 12V3)
   DELAY <ms>                       silence
   TUNE <ms>                        porteuse continue
   LOOP [n] ... ENDLOOP             n tours, sans n : boucle infinie
@@ -416,6 +421,35 @@ static bool isKeyword(const char *word, const char *kw) {
     return strlen(word) >= 4 ? strncasecmp(word, kw, 4) == 0 : strcasecmp(word, kw) == 0;
 }
 
+// Valeur numerique d'un SEND, suivie des suffixes facultatifs de FbBalise :
+//   :n  n decimales (ex. $_VOLTAGE:2 -> 12.30)
+//   ,c  le point decimal remplace par c (ex. $_VOLTAGE,V -> 12V3)
+// Sans :n, format par defaut def (NULL = "%g"). *src avance apres les suffixes.
+static size_t putNumber(const char **src, double v, const char *def, char *dst, size_t len) {
+    const char *s = *src;
+    int prec = -1;
+    char sep = '\0';
+    if (*s == ':' && isdigit((unsigned char)s[1])) {
+        prec = 0;
+        s++;
+        while (isdigit((unsigned char)*s)) prec = prec * 10 + (*s++ - '0');
+        if (prec > 6) prec = 6;
+    }
+    if (*s == ',' && s[1]) {
+        sep = s[1];
+        s += 2;
+    }
+    *src = s;
+    char num[24];
+    if (prec >= 0) snprintf(num, sizeof(num), "%.*f", prec, v);
+    else snprintf(num, sizeof(num), def ? def : "%g", v);
+    if (sep) {
+        char *d = strchr(num, '.');
+        if (d) *d = sep;
+    }
+    return strlcpy(dst, num, len);
+}
+
 // Texte du SEND avec les variables remplacees
 static bool expand(const char *src, char *dst, size_t len) {
     size_t n = 0;
@@ -440,26 +474,40 @@ static bool expand(const char *src, char *dst, size_t len) {
         }
         else if (strncasecmp(src, "$_SPEED", 7) == 0) {
             src += 7;
-            char num[8];
-            snprintf(num, sizeof(num), "%u", (unsigned)cw_wpm);
-            n += strlcpy(dst + n, num, len - n);
+            n += putNumber(&src, cw_wpm, "%.0f", dst + n, len - n);
         }
         else if (strncasecmp(src, "$_VOLT", 6) == 0) {
             src += 6;
             while (isalpha((unsigned char)*src)) src++;     // $_VOLTAGE
             float v = supplyVoltage();
             if (v < 0) return fail("$_VOLTAGE : pas de mesure de tension sur cette carte");
-            char num[12];
-            snprintf(num, sizeof(num), "%.1f", checking ? 12.0 : v);
-            n += strlcpy(dst + n, num, len - n);
+            n += putNumber(&src, checking ? 12.3 : v, "%.1f", dst + n, len - n);
         }
         else if (strncasecmp(src, "$_LOOP", 6) == 0) {
             src += 6;
             int c = checking ? (check_loops ? 1 : -1) : curLoop();
             if (c < 0) return fail("$_LOOP hors d'une boucle LOOP");
-            char num[12];
-            snprintf(num, sizeof(num), "%d", c);
-            n += strlcpy(dst + n, num, len - n);
+            n += putNumber(&src, c, "%.0f", dst + n, len - n);
+        }
+        else if (src[0] == '$' && src[1] == '(') {
+            // $(expression) : resultat d'un calcul, comme FbBalise
+            const char *p = src + 2;
+            int depth = 1;
+            while (*p && depth) {
+                if (*p == '(') depth++;
+                else if (*p == ')') depth--;
+                if (depth) p++;
+            }
+            if (!*p) return fail("')' manquante dans $( )");
+            char exbuf[SCRIPT_LINE_MAX];
+            size_t el = p - (src + 2);
+            if (el >= sizeof(exbuf)) el = sizeof(exbuf) - 1;
+            memcpy(exbuf, src + 2, el);
+            exbuf[el] = '\0';
+            double v;
+            if (!evaluate(exbuf, v)) return false;
+            src = p + 1;
+            n += putNumber(&src, v, NULL, dst + n, len - n);
         }
         else {
             dst[n++] = *src++;
