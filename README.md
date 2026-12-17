@@ -11,7 +11,7 @@ frames can start at any second.
 It is a very simplified version of FbBalise, for beacons that only need on/off
 keying.
 
-<p align="center"><img src="doc/img/twist-keyer-c3.png" alt="TWIST-Keyer C3 board" width="360"></p>
+<p align="center"><img src="doc/img/twist-keyer-c3.png" alt="TWIST-Keyer C3 board" width="480"></p>
 
 ## Features
 
