@@ -4,6 +4,7 @@
 
 # Binaires generes par tools/webflash.py (publies dans les Releases)
 webflash/firmware/
+release/
 
 # Fichiers temporaires de Word et sauvegardes Eagle
 ~$*
