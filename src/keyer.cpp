@@ -319,15 +319,25 @@ bool rgbKeyMode() {
 
 // Element manipule : vert si le point d'acces est actif, bleu s'il est coupe
 static bool rgb_lit = false;            // element en cours (LED allumee)
+static uint8_t led_mode = KM_NONE;      // MODE du script en cours
 
+void keyerLedMode(uint8_t m) { led_mode = m; }
+
+// Couleur de chaque element : blanc si le WiFi (point d'acces) est actif,
+// sinon celle du mode :
+//   vert : CW   rouge : TWIST-S   orange : TWIST-L   bleu : OPERA
+// (TUNE avant tout MODE : vert, comme une porteuse CW)
 static void rgbKey(bool on) {
     rgb_lit = on;
     if (!rgbKeyMode()) return;
-    if (on) {
-        if (apActive()) rgbSet(0, RGB_LEVEL, 0);    // vert : point d'acces actif
-        else rgbSet(0, 0, RGB_LEVEL);               // bleu : point d'acces coupe
+    if (!on) { rgbSet(0, 0, 0); return; }
+    if (apActive()) { rgbSet(RGB_LEVEL, RGB_LEVEL, RGB_LEVEL); return; }
+    switch (led_mode) {
+    case KM_TWIST_S: rgbSet(RGB_LEVEL, 0, 0); break;
+    case KM_TWIST_L: rgbSet(RGB_LEVEL, RGB_LEVEL / 3, 0); break;
+    case KM_OPERA:   rgbSet(0, 0, RGB_LEVEL); break;
+    default:         rgbSet(0, RGB_LEVEL, 0); break;
     }
-    else rgbSet(0, 0, 0);
 }
 
 // Point d'acces demarre ou arrete pendant un element (bouton pendant un
@@ -351,6 +361,7 @@ static void rgbTxEnd() {
 #else
 static void rgbKey(bool) {}
 void rgbKeyRefresh() {}
+void keyerLedMode(uint8_t) {}
 static void rgbTxBegin() {}
 static void rgbTxEnd() {}
 #endif

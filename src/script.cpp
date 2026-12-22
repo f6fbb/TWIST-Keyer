@@ -26,8 +26,10 @@ TWIST-Keyer - interpreteur de script (sous-ensemble de celui de FbBalise)
 
 Expressions (comme FbBalise) : nombres (virgule ou point decimal), $_LOOP
 (numero du tour de la boucle la plus proche, a partir de 1), $_SPEED
-(vitesse CW en cours), $_VOLTAGE (tension d'alimentation en volts), fonctions
-RND(n) INT(x) ROUND(x) ABS(x) MIN(a;b) MAX(a;b), operateurs * / % + -,
+(vitesse CW en cours), $_VOLTAGE (tension d'alimentation en volts), $_FRAME
+(duree d'une emission du MODE OPERA ou TWIST en cours, en ms), fonctions
+RND(n) INT(x) ROUND(x) ABS(x) MIN(a;b) MAX(a;b), DOT(v) (duree d'un point
+CW a v mots/min, en ms, ex. DOT($_SPEED)), operateurs * / % + -,
 comparaisons < <= > >= = == != <>, logique & | ^, parentheses. Une
 expression avec des espaces doit etre entre parentheses :
     IF ($_LOOP % 3 = 0)
@@ -47,6 +49,7 @@ la structure.
 ***************************************************************************/
 
 #include "keyer.h"
+#include "twist.h"                      // TWIST_SHORT_CHIPS, TWIST_LONG_CHIPS, TWIST_CHIP_MS
 #include <LittleFS.h>
 #include <math.h>
 
@@ -222,6 +225,13 @@ static double exVariable() {            // apres le '$'
         return c;
     }
     if (strncmp(name, "SPE", 3) == 0) return cw_wpm;
+    if (strncmp(name, "FRA", 3) == 0) {
+        // $_FRAME : duree d'une emission (ms) dans le MODE en cours, chips x
+        // duree d'un chip, exactement ce que le manipulateur emet
+        if (mode == M_OPERA) return (double)OPERA_CHIPS * op_period;
+        if (mode == M_TWIST) return (double)(tw_long ? TWIST_LONG_CHIPS : TWIST_SHORT_CHIPS) * TWIST_CHIP_MS;
+        return fail("$_FRAME : MODE OPERA ou TWIST nécessaire avant"), 0;
+    }
     if (strncmp(name, "VOL", 3) == 0) {
         float v = supplyVoltage();
         if (v < 0) return fail("$_VOLTAGE : pas de mesure de tension sur cette carte"), 0;
@@ -240,14 +250,15 @@ static double exFunction() {
     }
     name[n] = '\0';
     skipSp();
-    static const char *const fn[] = {"RND", "INT", "ROUND", "ABS", "MIN", "MAX"};
+    static const char *const fn[] = {"RND", "INT", "ROUND", "ABS", "MIN", "MAX", "DOT"};
+    const int nfn = sizeof(fn) / sizeof(fn[0]);
     int f = 0;
-    while (f < 6 && strcmp(name, fn[f]) != 0) f++;
-    if (f == 6 || *ex != '(') return fail("fonction %s inconnue", name), 0;
+    while (f < nfn && strcmp(name, fn[f]) != 0) f++;
+    if (f == nfn || *ex != '(') return fail("fonction %s inconnue", name), 0;
     ex++;
     double a = exBool(), b = 0;
     skipSp();
-    if (f >= 4) {
+    if (f == 4 || f == 5) {             // MIN, MAX
         if (*ex != ';') return fail("%s demande 2 arguments (a; b)", name), 0;
         ex++;
         b = exBool();
@@ -261,7 +272,10 @@ static double exFunction() {
     case 2:  return round(a);
     case 3:  return fabs(a);
     case 4:  return (a < b) ? a : b;
-    default: return (a > b) ? a : b;
+    case 5:  return (a > b) ? a : b;
+    default:                            // DOT(v) : comme le manipulateur, 1200 / v
+        if (a < 1 || a > 200) return fail("DOT : vitesse invalide (1 à 200 mots/min)"), 0;
+        return (double)(1200 / (uint16_t)a);    // division entiere, comme keyerCW()
     }
 }
 
@@ -557,7 +571,11 @@ static bool execCommand(int argc, char **args, bool *started) {
         // Sans ton : CW a la frequence de la configuration, OPERA et TWIST a
         // TONE_DIGITAL_HZ (1500 Hz, milieu de la bande audio des decodeurs)
         if (argc < 4 && mode != M_CW) hz = TONE_DIGITAL_HZ;
-        if (!checking) keyerToneFreq((uint16_t)hz);
+        if (!checking) {
+            keyerToneFreq((uint16_t)hz);
+            keyerLedMode(mode == M_CW ? KM_CW : mode == M_OPERA ? KM_OPERA :
+                         tw_long ? KM_TWIST_L : KM_TWIST_S);
+        }
         return true;
     }
 
@@ -757,6 +775,7 @@ void scriptStart() {
     }
     mode = M_NONE;
     keyerToneFreq(0);
+    keyerLedMode(KM_NONE);
     restartFromTop();
     idle_lines = 0;
     running = true;
@@ -766,6 +785,7 @@ void scriptStart() {
 void scriptStop() {
     keyerStop();
     keyerToneFreq(0);
+    keyerLedMode(KM_NONE);
     running = false;
     waiting = false;
     strlcpy(status, "Arrêté", sizeof(status));

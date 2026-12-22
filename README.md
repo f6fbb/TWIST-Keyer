@@ -23,7 +23,7 @@ keying.
   - positive voltage (5 to 16 V), to key the supply or the bias of a stage
 - Optional audio tone (800 Hz by default) to modulate an FM transmitter
 - Web interface with captive portal; the access point stops after a delay
-  to save power, and the BOOT button restarts it
+  to save power, and the BOOT button turns it on or off
 - Light sleep during pauses, RGB status LED, supply voltage measurement
 - Firmware update from the web page; first programming from Chrome or Edge,
   with no tool to install
@@ -32,7 +32,7 @@ keying.
 
 | Board | Notes |
 |---|---|
-| **TWIST-Keyer C3** (recommended) | ESP32-C3-MINI-1, 55 × 36 mm, 5 to 18 V input, USB-C, RGB LED, both outputs, extension connector (GPS with 1PPS, etc.) |
+| **TWIST-Keyer C3** (recommended) | ESP32-C3-MINI-1, 55 × 35 mm, 5 to 18 V input, USB-C, RGB LED, both outputs, extension connector (GPS with 1PPS, etc.) |
 | Waveshare ESP32-C3-Zero | Same firmware and pinout, for testing |
 | ESP-01 / ESP-01S | First version (ESP8266), 30 × 30 mm board, open-drain output only |
 
@@ -85,8 +85,8 @@ automatically to the long TWIST frame.
 User manual, in English and in French (PDF, with the Word source in
 [`doc/`](doc/)):
 
-- English: [TWIST-Keyer_0_2_3_EN.pdf](doc/TWIST-Keyer_0_2_3_EN.pdf)
-- Français : [TWIST-Keyer_0_2_3_FR.pdf](doc/TWIST-Keyer_0_2_3_FR.pdf)
+- English: [TWIST-Keyer_0_2_4_EN.pdf](doc/TWIST-Keyer_0_2_4_EN.pdf)
+- Français : [TWIST-Keyer_0_2_4_FR.pdf](doc/TWIST-Keyer_0_2_4_FR.pdf)
 
 Both are also attached to each
 [release](https://github.com/f6fbb/TWIST-Keyer/releases). The web pages of the
@@ -136,5 +136,5 @@ sortie qui manipule l'émetteur. Il se configure depuis un navigateur via son
 propre point d'accès WiFi (`TWIST-Keyer-XXXX`). La carte recommandée est la
 carte ESP32-C3 (alimentation 5 à 18 V, sortie drain ouvert et sortie par
 tension positive 5 à 16 V). La documentation complète en français est dans
-[`doc/TWIST-Keyer_0_2_3_FR.pdf`](doc/TWIST-Keyer_0_2_3_FR.pdf) et en PDF avec chaque
+[`doc/TWIST-Keyer_0_2_4_FR.pdf`](doc/TWIST-Keyer_0_2_4_FR.pdf) et en PDF avec chaque
 version (Releases).

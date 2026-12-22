@@ -17,7 +17,7 @@ the Free Software Foundation, either version 3 of the License, or
 
 #include <Arduino.h>
 
-#define KEYER_VERSION "0.2.3"
+#define KEYER_VERSION "0.2.4"
 
 #if defined(ESP8266)
 
@@ -150,6 +150,9 @@ void ledSet(bool on);                           // LED (si autorisee dans la con
 void toneSetup();                               // applique l'option tonalite (TXD)
 #define TONE_DIGITAL_HZ 1500                    // tonalite OPERA / TWIST sans ton dans le MODE
 void rgbKeyRefresh();                           // couleur de l'element en cours apres un changement du point d'acces
+// Mode en cours, pour la couleur de la LED RGB pendant la manipulation
+enum { KM_NONE, KM_CW, KM_OPERA, KM_TWIST_S, KM_TWIST_L };
+void keyerLedMode(uint8_t m);                   // appele par le MODE du script
 void keyerToneFreq(uint16_t hz);                // tonalite du MODE en cours (Hz), 0 = configuration
 float supplyVoltage();                          // tension d'alimentation (V), < 0 si non mesurable
 #ifdef DIAG_BOOT
@@ -176,6 +179,7 @@ uint32_t keyerTxCount();                        // nombre d'emissions lancees
 // Encodeurs OPERA / TWIST (opera.cpp, twist.cpp)
 // ---------------------------------------------------------------------------
 #define OPERA_WORDS     8       // 239 chips
+#define OPERA_CHIPS     239     // chips d'une emission OPERA ($_FRAME)
 #define KEYER_MAX_WORDS 11      // TWIST long : 321 chips
 int  operaPeriod(const char *name);             // "OPERA05", "05"... -> ms, 0 si inconnu
 bool operaEncode(const char *call, uint32_t *buf);                          // true si OK

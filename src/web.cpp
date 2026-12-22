@@ -5,7 +5,7 @@ TWIST-Keyer - point d'acces WiFi, portail captif et pages de configuration
 Le point d'acces demarre a la mise sous tension et s'arrete apres
 config.ap_minutes minutes (0 = jamais). Tant qu'un client y est connecte,
 le delai repart de zero : il ne coupe jamais une session en cours. Le
-bouton le relance. WiFi coupe, l'ESP8266 consomme ~15 mA ; l'ESP32-C3
+bouton (BOOT) l'active ou le coupe a chaque appui. WiFi coupe, l'ESP8266 consomme ~15 mA ; l'ESP32-C3
 peut alors dormir (sommeil leger) pendant les DELAY.
 
 ***************************************************************************/
@@ -87,7 +87,7 @@ void apStart() {
     DIAG(8);
     ap_on = true;
     ap_last = millis();
-    rgbKeyRefresh();                    // LED de manipulation : passe au vert tout de suite
+    rgbKeyRefresh();                    // LED de manipulation : passe au blanc tout de suite
 }
 
 void apStop() {
@@ -102,7 +102,7 @@ void apStop() {
     delay(1);
 #endif
     ap_on = false;
-    rgbKeyRefresh();                    // LED de manipulation : passe au bleu tout de suite
+    rgbKeyRefresh();                    // LED de manipulation : reprend la couleur du mode
 }
 
 bool apActive() { return ap_on; }
@@ -409,7 +409,8 @@ DELAY &lt;ms&gt;   TUNE &lt;ms&gt;      LOOP [n] ... ENDLOOP   BREAK
 IF (cond) / ELSIF (cond) / ELSE / ENDIF
 Expressions : $_LOOP (tour de la boucle, depuis 1), + - * / %,
  = != &lt; &lt;= &gt; &gt;=, &amp; |, RND(n) INT ROUND ABS MIN(a;b) MAX(a;b)
- ex. IF ($_LOOP % 3 = 0)      DELAY (1000 * $_LOOP)
+ DOT(v) = point CW à v mots/min (ms)   $_FRAME = durée d'une émission OPERA/TWIST du MODE (ms)
+ ex. IF ($_LOOP % 3 = 0)      DELAY (1000 * $_LOOP)      DELAY (60000 - $_FRAME)
 À la fin, le script recommence au début.</pre>)";
 
 static void scriptPage(const char *text, const char *msg, bool error) {

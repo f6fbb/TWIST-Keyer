@@ -183,19 +183,28 @@ bool configWrite() {
 }
 
 // --------------------------------------------------------------------------
-// Bouton GPIO0 : relance le point d'acces (appui de 100 ms au moins)
+// Bouton (BOOT) : active ou coupe le point d'acces WiFi, a chaque appui
+// d'au moins 100 ms (une seule bascule par appui, il faut relacher)
 // --------------------------------------------------------------------------
 
 static void buttonLoop() {
     static uint32_t pressed = 0;
+    static bool done = false;           // bascule deja faite pour cet appui
     if (digitalRead(PIN_BUTTON) == LOW) {
         if (pressed == 0) pressed = millis() | 1;
-        else if (millis() - pressed > 100 && !apActive()) {
-            DPRINTLN("Bouton : point d'acces");
-            apStart();
+        else if (!done && millis() - pressed > 100) {
+            done = true;
+            if (apActive()) {
+                DPRINTLN("Bouton : arret du point d'acces");
+                apStop();
+            }
+            else {
+                DPRINTLN("Bouton : point d'acces");
+                apStart();
+            }
         }
     }
-    else pressed = 0;
+    else { pressed = 0; done = false; }
 }
 
 // --------------------------------------------------------------------------
@@ -219,9 +228,10 @@ static void ledLoop() {
 // --------------------------------------------------------------------------
 // LED RGB (ESP32-C3)
 //   Script en cours, option "suit la manipulation" : pilotee par keyer.cpp
-//   (a chaque element : vert si le point d'acces est actif, bleu s'il est coupe).
+//   (a chaque element : blanc si le point d'acces est actif, sinon couleur
+//   du mode : vert CW, rouge TWIST-S, orange TWIST-L, bleu OPERA).
 //   Sinon : un flash de 40 ms toutes les 2 s, de la couleur de l'etat ;
-//   un 2e flash bleu si le point d'acces est actif.
+//   un 2e flash blanc si le point d'acces est actif.
 //     vert : script en cours   orange : arrete   rouge : arrete sur erreur
 // La LED de manipulation (PIN_LED) suit toujours la sortie OOK.
 // --------------------------------------------------------------------------
@@ -235,7 +245,7 @@ static void rgbLoop() {
             else if (scriptInError()) r = RGB_LEVEL;
             else { r = RGB_LEVEL; g = RGB_LEVEL / 3; }
         }
-        else if (apActive() && t >= 200 && t < 240) b = RGB_LEVEL;
+        else if (apActive() && t >= 200 && t < 240) r = g = b = RGB_LEVEL;     // blanc : WiFi actif
     }
     rgbSet(r, g, b);
 }
