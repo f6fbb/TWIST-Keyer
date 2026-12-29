@@ -2,8 +2,9 @@
 .pio/
 .vscode/
 
-# Binaires generes par tools/webflash.py (publies dans les Releases)
+# Fichiers copies par tools/webflash.py et release.py (publies dans les Releases)
 webflash/firmware/
+webflash/doc/
 release/
 
 # Fichiers temporaires de Word et sauvegardes Eagle

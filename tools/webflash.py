@@ -9,6 +9,10 @@
 # (FLASH_EXTRA_IMAGES + ESP32_APP_OFFSET) : la page flashe exactement la meme
 # chose que PlatformIO. L'adresse et la taille de la partition NVS (ou la page
 # depose les parametres) sont lues dans la table de partitions compilee.
+#
+# Copie aussi dans webflash/doc/ les PDF de la documentation de cette version
+# (doc/TWIST-Keyer_<version>_FR.pdf et _EN.pdf) ; la page affiche les liens
+# trouves dans manifest.json ("docs"). Un PDF absent n'a simplement pas de lien.
 
 Import("env")
 
@@ -44,6 +48,27 @@ def _nvs_partition(partitions_bin):
     return None
 
 
+def _copy_docs(project_dir, version):
+    """PDF de la version compilee -> webflash/doc/ (les anciens sont retires)."""
+    out_dir = os.path.join(project_dir, "webflash", "doc")
+    os.makedirs(out_dir, exist_ok=True)
+    docs = {}
+    names = []
+    for lang in ("fr", "en"):
+        name = "TWIST-Keyer_%s_%s.pdf" % (version.replace(".", "_"), lang.upper())
+        src = os.path.join(project_dir, "doc", name)
+        if os.path.isfile(src):
+            shutil.copyfile(src, os.path.join(out_dir, name))
+            docs[lang] = "doc/" + name
+            names.append(name)
+        else:
+            print("webflash : doc/%s absent, pas de lien sur la page" % name)
+    for old in os.listdir(out_dir):
+        if re.match(r"TWIST-Keyer_.*\.pdf$", old) and old not in names:
+            os.remove(os.path.join(out_dir, old))
+    return docs
+
+
 def webflash(source, target, env):
     project_dir = env.subst("$PROJECT_DIR")
     build_dir = env.subst("$BUILD_DIR")
@@ -61,13 +86,15 @@ def webflash(source, target, env):
     shutil.copyfile(os.path.join(build_dir, "firmware.bin"), os.path.join(out_dir, "firmware.bin"))
     parts.append({"path": "firmware.bin", "offset": app_offset})
 
+    version = _read_version(project_dir)
     manifest = {
         "name": "TWIST-Keyer",
-        "version": _read_version(project_dir),
+        "version": version,
         "chip": "ESP32-C3",
         "env": env.subst("$PIOENV"),
         "parts": parts,
         "nvs": _nvs_partition(os.path.join(build_dir, "partitions.bin")),
+        "docs": _copy_docs(project_dir, version),
     }
     with open(os.path.join(out_dir, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
@@ -75,6 +102,8 @@ def webflash(source, target, env):
     print("webflash : %s" % out_dir)
     for p in parts:
         print("  %-8s %s" % (p["offset"], p["path"]))
+    for path in manifest["docs"].values():
+        print("  %-8s %s" % ("doc", path))
     if manifest["nvs"]:
         print("  %-8s NVS, %s octets (parametres)" % (manifest["nvs"]["offset"], manifest["nvs"]["size"]))
 
