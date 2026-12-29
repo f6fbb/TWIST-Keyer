@@ -17,7 +17,7 @@ the Free Software Foundation, either version 3 of the License, or
 
 #include <Arduino.h>
 
-#define KEYER_VERSION "0.2.4"
+#define KEYER_VERSION "0.2.5"
 
 #if defined(ESP8266)
 

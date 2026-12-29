@@ -50,7 +50,7 @@ Schematics and board files are in [`hardware/`](hardware/).
    - Or build and upload with [PlatformIO](https://platformio.org/):
      `pio run -e esp32c3 -t upload` (ESP-01: environment `esp01`).
 2. **Connect** to the WiFi network `TWIST-Keyer-XXXX` and open any web page:
-   the configuration page opens (address 192.168.4.1).
+   the configuration page opens (address 4.3.2.1).
 3. **Set** your callsign and locator, then write or adapt the script.
 
 Default script (loaded until a script is saved): callsign and locator twice
@@ -85,8 +85,8 @@ automatically to the long TWIST frame.
 User manual, in English and in French (PDF, with the Word source in
 [`doc/`](doc/)):
 
-- English: [TWIST-Keyer_0_2_4_EN.pdf](doc/TWIST-Keyer_0_2_4_EN.pdf)
-- Français : [TWIST-Keyer_0_2_4_FR.pdf](doc/TWIST-Keyer_0_2_4_FR.pdf)
+- English: [TWIST-Keyer_0_2_5_EN.pdf](doc/TWIST-Keyer_0_2_5_EN.pdf)
+- Français : [TWIST-Keyer_0_2_5_FR.pdf](doc/TWIST-Keyer_0_2_5_FR.pdf)
 
 Both are also attached to each
 [release](https://github.com/f6fbb/TWIST-Keyer/releases). The web pages of the
@@ -136,5 +136,5 @@ sortie qui manipule l'émetteur. Il se configure depuis un navigateur via son
 propre point d'accès WiFi (`TWIST-Keyer-XXXX`). La carte recommandée est la
 carte ESP32-C3 (alimentation 5 à 18 V, sortie drain ouvert et sortie par
 tension positive 5 à 16 V). La documentation complète en français est dans
-[`doc/TWIST-Keyer_0_2_4_FR.pdf`](doc/TWIST-Keyer_0_2_4_FR.pdf) et en PDF avec chaque
+[`doc/TWIST-Keyer_0_2_5_FR.pdf`](doc/TWIST-Keyer_0_2_5_FR.pdf) et en PDF avec chaque
 version (Releases).

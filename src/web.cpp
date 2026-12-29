@@ -45,7 +45,13 @@ public:
 static QuickServer server(80);
 static DNSServer dns;
 
-static const IPAddress ap_ip(192, 168, 4, 1);
+// Adresse du point d'acces. Volontairement hors des plages privees
+// (192.168.x.x, 10.x.x.x) : beaucoup d'Android, dont les Samsung, ne signalent
+// pas de portail captif si leur test de connexion aboutit a une adresse privee.
+// Sans consequence : ce reseau n'est relie a rien d'autre. Pour revenir a
+// l'ancienne adresse, changer seulement cette ligne.
+#define AP_ADDR "4.3.2.1"
+static IPAddress ap_ip;                 // AP_ADDR, converti dans apStart()
 static bool ap_on = false;
 static uint32_t ap_last = 0;            // derniere activite (client connecte, requete)
 
@@ -56,6 +62,7 @@ static uint32_t ap_last = 0;            // derniere activite (client connecte, r
 void apStart() {
     if (ap_on) { ap_last = millis(); return; }
     DPRINTLN("AP : demarrage");
+    ap_ip.fromString(AP_ADDR);
 #if defined(ESP8266)
     WiFi.forceSleepWake();
     delay(1);
@@ -68,7 +75,15 @@ void apStart() {
     WiFi.setTxPower(WIFI_POWER_8_5dBm); // avant le demarrage de l'AP (et redit apres)
 #endif
     DIAG(3);
+#if defined(ESP8266)
     WiFi.softAPConfig(ap_ip, ap_ip, IPAddress(255, 255, 255, 0));
+#else
+    // 5e parametre : serveur DNS annonce par le DHCP aux telephones. Sans lui,
+    // le core 3.x n'active pas l'option DNS du serveur DHCP (OFFER_DNS) ;
+    // certains Android (Samsung) ne detectent alors pas le portail captif.
+    // 4e : debut des baux DHCP, 0 = adresse qui suit celle de l'AP.
+    WiFi.softAPConfig(ap_ip, ap_ip, IPAddress(255, 255, 255, 0), IPAddress((uint32_t)0), ap_ip);
+#endif
     DIAG(4);
     const char *pass = (strlen(config.ap_pass) >= 8) ? config.ap_pass : NULL;
     WiFi.softAP(config.ap_ssid, pass);
@@ -596,9 +611,9 @@ static void handleUpdatePost() {
 static void handleNotFound() {
     ap_last = millis();
     static const char page[] =
-        "<!DOCTYPE html><html><head><meta http-equiv='refresh' content='0;url=http://192.168.4.1/'>"
-        "<title>TWIST-Keyer</title></head><body><a href='http://192.168.4.1/'>TWIST-Keyer</a></body></html>";
-    server.sendHeader("Location", "http://192.168.4.1/");
+        "<!DOCTYPE html><html><head><meta http-equiv='refresh' content='0;url=http://" AP_ADDR "/'>"
+        "<title>TWIST-Keyer</title></head><body><a href='http://" AP_ADDR "/'>TWIST-Keyer</a></body></html>";
+    server.sendHeader("Location", "http://" AP_ADDR "/");
     server.sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     server.send(302, "text/html", page);
 }
